@@ -9,8 +9,24 @@ import {
   ref,
   Suspense,
   type ComponentInternalInstance,
+  type Plugin,
 } from "vue"
-import { createI18n, useI18n } from "vue-i18n"
+
+interface DemoI18n {
+  VERSION: string
+  createI18n(options: {
+    legacy: false
+    locale: string
+    messages: { en: Record<string, string> }
+  }): Plugin
+  useI18n(options: { useScope: "local"; messages: { en: { ready: string } } }): {
+    t(key: "ready"): string
+  }
+}
+
+export function loadI18n(fixed: boolean): Promise<DemoI18n> {
+  return fixed ? import("vue-i18n-fixed") : import("vue-i18n")
+}
 
 const rowCount = 100
 const nextTurn = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
@@ -30,9 +46,9 @@ function inventoryRow(index: number) {
   ])
 }
 
-export function createDemo(selector: string) {
+export function createDemo(selector: string, { createI18n, useI18n }: DemoI18n) {
   const i18n = createI18n({ legacy: false, locale: "en", messages: { en: {} } })
-  // This private Map is the object under investigation in 11.4.18.
+  // Observe the actual private registry in each installed version.
   const { __instances: registry } = i18n as typeof i18n & {
     __instances: ReadonlyMap<ComponentInternalInstance, unknown>
   }

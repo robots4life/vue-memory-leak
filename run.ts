@@ -12,11 +12,12 @@ Object.assign(globalThis, {
   SVGElement: win.SVGElement,
 })
 // Set up the DOM and production environment before Vue imports them.
-const { createDemo, describe } = await import("./scenario.ts")
-const { VERSION } = await import("vue-i18n")
+const { createDemo, describe, loadI18n } = await import("./scenario.ts")
+const fixed = process.argv.includes("--fixed")
+const library = await loadI18n(fixed)
 const { version } = await import("vue")
-const demo = createDemo("#app")
-console.log(`Vue ${version}, vue-i18n ${VERSION}, production build with happy-dom`)
+const demo = createDemo("#app", library)
+console.log(`Vue ${version}, vue-i18n ${library.VERSION}, production build with happy-dom`)
 
 async function collect() {
   assert.ok(globalThis.gc, "Use pnpm demo to enable forced garbage collection")
@@ -27,12 +28,25 @@ async function collect() {
   return demo.sample()
 }
 
-console.log("Start |", describe(await collect()))
+const start = await collect()
+console.log("Start |", describe(start))
+assert.deepEqual(start, {
+  mapSize: 0,
+  keys: [],
+  summaries: [],
+  detachedTables: [],
+  detachedRows: 0,
+  detachedNodes: 0,
+})
 const retained: number[] = []
 let expectedNodes = 0,
   expectedRows = 0
 for (let n = 1; n <= 6; n++) {
   const { rows, nodesPerRow, tableNodes } = await demo.open()
+  assert.deepEqual(
+    { rows, nodesPerRow, tableNodes },
+    { rows: 100, nodesPerRow: 9, tableNodes: 914 },
+  )
   if (n === 1)
     console.log(
       `Rendered one table: ${rows} data rows, ${nodesPerRow} DOM nodes per data row, ${tableNodes} total DOM nodes.`,
@@ -43,11 +57,12 @@ for (let n = 1; n <= 6; n++) {
     `Visit ${n}, left ${early ? "while loading" : "after loading"} | onMounted ${hooks.mounted} | onScopeDispose ${hooks.disposed} | onUnmounted ${hooks.unmounted}`,
   )
   assert.deepEqual(hooks, { mounted: !early, disposed: true, unmounted: !early })
-  if (early) {
+  if (early && !fixed) {
     retained.push(n)
     expectedNodes += tableNodes
     expectedRows += rows
   }
+  assert.deepEqual(demo.sample().keys, retained, "registry keys immediately after navigation")
   const sample = await collect()
   console.log("After forced GC |", describe(sample))
   assert.equal(sample.mapSize, retained.length)
