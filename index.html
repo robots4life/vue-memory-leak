@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Why is this table still in memory?</title>
+    <link rel="stylesheet" href="/demo.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Why is this table still in memory?</h1>
+      <p>
+        Open Inventory to render 100 rows. The table is visible while its translated summary waits
+        inside Vue’s <code>Suspense</code>. Leave while the summary is loading and watch what
+        vue-i18n 11.4.18 keeps.
+      </p>
+      <div class="actions">
+        <button id="open" disabled>Open Inventory</button>
+        <button id="early" disabled>Leave while loading</button>
+        <button id="late" disabled>Finish loading and leave</button>
+      </div>
+      <p id="status" role="status">Ready to open Inventory.</p>
+      <div id="app" class="screen" aria-label="Current page"></div>
+      <h2>What survived navigation?</h2>
+      <!-- prettier-ignore -->
+      <p>If a retained component still points to a rendered table through Vue’s component tree, that one reference can keep the whole table alive.</p>
+      <p>
+        Here the app’s <code>i18n.__instances</code> map holds the summary as a key. Its
+        <code>parent</code> points to the Inventory page, and the page’s
+        <code>subTree.el</code> points directly to the table. Each DOM count includes the table’s
+        elements and text nodes.
+      </p>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Observation</th>
+              <th>Visits in i18n map</th>
+              <th>Detached table IDs</th>
+              <th>Detached data rows</th>
+              <th>Detached DOM nodes</th>
+            </tr>
+          </thead>
+          <tbody id="observations"></tbody>
+        </table>
+      </div>
+      <ul>
+        <li>
+          <strong>Leave while loading.</strong> The summary never mounts. Its scope is disposed, but
+          its unmounted hook never runs. The visit ID stays in the i18n map. Even after garbage
+          collection, this visit adds one detached table, 100 data rows, and 914 DOM nodes.
+        </li>
+        <li>
+          <strong>Finish loading and leave.</strong> The summary mounts, then its unmounted hook
+          removes the visit ID from the map. Its table can still appear in the first observation.
+          After garbage collection, this visit adds zero retained nodes. Earlier leaked tables
+          remain.
+        </li>
+      </ul>
+      <p>
+        In DevTools, collect garbage, then check the weak references to record a fresh observation.
+      </p>
+      <button id="check" disabled>Check weak references</button>
+      <h2>Inspect the same visits</h2>
+      <ol>
+        <li>
+          Open Chrome DevTools <strong>Console</strong>. Each visit logs its ID, hooks, and counts
+          here and in the terminal running <code>pnpm start</code>. Run
+          <code>leakDemo.sample()</code> for the current numbers.
+        </li>
+        <li>
+          Under <strong>Memory</strong>, click <strong>Collect garbage</strong>, then
+          <strong>Check weak references</strong> on this page.
+        </li>
+        <li>
+          Select <strong>Heap snapshot</strong> and <strong>Main</strong>, then click
+          <strong>Take snapshot</strong> at the bottom. Open the completed snapshot in the left
+          sidebar. In <strong>Summary</strong>, type <code>&lt;table&gt;</code> in the
+          <strong>Class filter</strong>. Expand <strong>Detached &lt;table&gt;</strong>. Each
+          instance shows its <code>data-inventory-visit</code> number. Click an instance row to open
+          <strong>Retainers</strong>.
+        </li>
+      </ol>
+      <h3>Read the Retainers pane</h3>
+      <p>
+        The selected table is at the top. Read the expanded branch from the bottom up to see what
+        keeps it alive. One path starts at <code>window.leakDemo.sample</code>, the console helper
+        that reads the i18n registry. The registry holds the summary component as a key. Its
+        <code>suspense.container</code> points to the detached caption, which still points to its
+        parent table. The page’s <code>subTree.el</code> also reaches that same table.
+      </p>
+      <p>
+        Chrome uses <code>table in Map</code> for the map’s internal storage. The actual HTML table
+        is the row labeled with <code>data-inventory-visit</code>.
+      </p>
+    </main>
+    <script type="module" src="/browser.ts"></script>
+  </body>
+</html>
