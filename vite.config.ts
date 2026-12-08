@@ -2,7 +2,10 @@ import { defineConfig } from "vite"
 
 export default defineConfig({
   // Keep the production code readable when following Vue references in DevTools.
-  build: { minify: false },
+  build: {
+    minify: false,
+    rolldownOptions: { input: ["index.html", "how/index.html"] },
+  },
   define: { __VUE_PROD_DEVTOOLS__: false },
   plugins: [
     {

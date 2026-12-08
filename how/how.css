@@ -1,0 +1,94 @@
+.comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 1rem;
+}
+.snippet {
+  min-width: 0;
+  background: var(--surface);
+  padding: 1rem;
+  border-top: 2px solid var(--divider);
+}
+.snippet h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0 0 0.85rem;
+}
+.snippet small {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.snippet pre {
+  margin: 0;
+  padding: 0.8rem 0.6rem;
+  background: var(--canvas);
+  overflow-x: auto;
+  line-height: 1.65;
+  font-size: 0.85rem;
+}
+.snippet pre code {
+  color: var(--text);
+}
+.snippet .hook {
+  color: var(--accent);
+  font-weight: bold;
+}
+.snippet .method {
+  color: #b4c7ff;
+}
+.snippet .name {
+  color: #ebdcff;
+}
+.snippet .op {
+  color: #a1b8d8;
+}
+.snippet p {
+  margin: 0.85rem 0 0;
+}
+.reference-map {
+  margin: 1rem 0;
+  padding: clamp(0.65rem, 3vw, 1.25rem);
+  background: var(--surface);
+}
+.reference-map svg {
+  display: block;
+  width: 100%;
+  max-width: 35rem;
+  margin: 0 auto;
+}
+.diagram-heading {
+  fill: var(--accent);
+  font-size: 17px;
+  font-weight: 750;
+}
+.diagram-box {
+  fill: var(--raised);
+  stroke: #647fab;
+}
+.diagram-label {
+  fill: var(--text);
+  font-size: 15px;
+  text-anchor: middle;
+}
+.diagram-note {
+  fill: var(--muted);
+  font-size: 13px;
+  text-anchor: middle;
+}
+.diagram-released {
+  fill: var(--canvas);
+  stroke: #8196bc;
+  stroke-dasharray: 4 4;
+}
+.reference-map figcaption {
+  margin-top: 0.65rem;
+}
+.sources {
+  padding-inline-start: 1.3rem;
+}
+.sources a {
+  color: var(--accent);
+  text-underline-offset: 0.2em;
+}

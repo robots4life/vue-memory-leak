@@ -1,8 +1,18 @@
-import { createDemo, describe } from "./scenario.ts"
-import { VERSION } from "vue-i18n"
+import { createDemo, describe, loadI18n } from "./scenario.ts"
 import { version } from "vue"
+import { revealPageWhenFontsLoad } from "./fonts.ts"
 
-const demo = createDemo("#app")
+const fixed = location.pathname === "/fixed/" || location.pathname === "/fixed"
+if (fixed) {
+  const title = "Why can the browser collect this table?"
+  document.title = title
+  document.querySelector("h1")!.textContent = title
+}
+const library = await loadI18n(fixed)
+const demo = createDemo("#app", library)
+const route = fixed ? "/fixed/" : "/"
+document.querySelector(`nav a[href="${route}"]`)?.setAttribute("aria-current", "page")
+document.querySelector<HTMLElement>("#version")!.textContent = library.VERSION
 const open = document.querySelector<HTMLButtonElement>("#open")!
 const early = document.querySelector<HTMLButtonElement>("#early")!
 const late = document.querySelector<HTMLButtonElement>("#late")!
@@ -14,8 +24,9 @@ let currentVisit = 0
 // Expose only primitive measurements. Console handles to components would affect GC.
 Object.assign(window, { leakDemo: { sample: demo.sample } })
 function log(message: string) {
-  console.info(message)
-  void fetch("/observations", { method: "POST", body: message }).catch(() => {
+  const line = `[vue-i18n ${library.VERSION}] ${message}`
+  console.info(line)
+  void fetch("/observations", { method: "POST", body: line }).catch(() => {
     // The measurements also work when the static build is served without the terminal.
   })
 }
@@ -67,6 +78,8 @@ async function leave(whileLoading: boolean) {
 early.onclick = action(() => leave(true))
 late.onclick = action(() => leave(false))
 check.onclick = () => observe("Checked weak references")
-log(`Vue ${version}, vue-i18n ${VERSION}. Run leakDemo.sample() to read visit IDs.`)
+log(`Vue ${version}. Run leakDemo.sample() to read visit IDs.`)
 observe("Start")
 open.disabled = check.disabled = false
+
+await revealPageWhenFontsLoad()

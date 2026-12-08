@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>How vue-i18n fixes the leak</title>
+    <link rel="preload" href="/fonts/AlloVariable.woff2" as="font" type="font/woff2" crossorigin />
+    <link
+      rel="preload"
+      href="/fonts/Allo-BlackOblique.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="/demo.css" />
+    <link rel="stylesheet" href="./how.css" />
+    <noscript
+      ><style>
+        html main {
+          visibility: visible;
+        }
+      </style></noscript
+    >
+  </head>
+  <body>
+    <main>
+      <nav aria-label="Demo navigation">
+        <a href="/">Leak</a>
+        <a href="/fixed/">Fix</a>
+        <a href="/how/" aria-current="page">How</a>
+      </nav>
+      <h1>How the fix works</h1>
+      <p>
+        Upgrade <strong>vue-i18n</strong>. The demo uses <strong>11.4.26</strong> on the Fix route.
+        It removes a component from its map when Vue stops that component’s scope. That happens even
+        if you leave before the component finishes loading.
+      </p>
+
+      <h2>One visit, two cleanup hooks</h2>
+      <p>
+        Inventory has already drawn its table. Inside the caption, a summary starts loading and asks
+        vue-i18n for translations. The library adds the summary to a map. Now click
+        <strong>Leave while loading</strong>. The table disappears and Vue stops the summary’s
+        scope, but the summary never mounted, so its unmounted hook never runs.
+      </p>
+      <p>
+        These excerpts show the map cleanup inside vue-i18n. <code>target</code> is the summary
+        component.
+      </p>
+
+      <div class="comparison">
+        <section class="snippet">
+          <h3>Before <small>11.4.18</small></h3>
+          <!-- prettier-ignore -->
+          <pre><code><span class="hook">onUnmounted</span>(<span class="op">()</span> <span class="op">=&gt;</span> {
+  <span class="name">i18n</span>.<span class="method">__deleteInstance</span>(<span class="name">target</span>)
+}, <span class="name">target</span>)</code></pre>
+          <p>
+            The callback waits for unmount. On this visit it never runs, so the map keeps its entry.
+          </p>
+        </section>
+        <section class="snippet">
+          <h3>After <small>11.4.26</small></h3>
+          <!-- prettier-ignore -->
+          <pre><code><span class="hook">onInstanceScopeDispose</span>(<span class="name">target</span>, <span class="op">() =&gt;</span> {
+  <span class="name">i18n</span>.<span class="method">__deleteInstance</span>(<span class="name">target</span>)
+})</code></pre>
+          <p>
+            The deletion is the same. Moving it to scope disposal makes it run when Vue abandons the
+            summary.
+          </p>
+        </section>
+      </div>
+
+      <h2>How one entry keeps 100 rows alive</h2>
+      <p>
+        A JavaScript <code>Map</code> holds a strong reference to each key. Here the key is the
+        summary. Its parent is the Inventory page, which still points to the table and all its rows.
+      </p>
+      <figure class="reference-map">
+        <svg viewBox="0 0 420 207" role="img" aria-labelledby="diagram-title diagram-description">
+          <title id="diagram-title">What happens to the table when you leave while loading</title>
+          <desc id="diagram-description">
+            Before the fix, the i18n map keeps the summary, which reaches the table via its parent.
+            After the fix, the map entry is gone and garbage collection can reclaim the summary and
+            its table.
+          </desc>
+          <defs>
+            <marker
+              id="arrow"
+              viewBox="0 0 8 8"
+              refX="7"
+              refY="4"
+              markerWidth="5"
+              markerHeight="5"
+              orient="auto"
+            >
+              <path d="M0 0 8 4 0 8Z" fill="var(--accent)" />
+            </marker>
+          </defs>
+          <text class="diagram-heading" x="10" y="24">Leak · entry kept</text>
+          <g class="diagram-box">
+            <rect x="10" y="38" width="93" height="39" rx="4" />
+            <rect x="147" y="38" width="107" height="39" rx="4" />
+            <rect x="310" y="38" width="100" height="39" rx="4" />
+          </g>
+          <g class="diagram-label">
+            <text x="56" y="63">i18n map</text>
+            <text x="200" y="63">Summary</text>
+            <text x="360" y="63">Table</text>
+          </g>
+          <g fill="none" stroke="var(--accent)" stroke-width="2.5" marker-end="url(#arrow)">
+            <path d="M104 57h39" />
+            <path d="M255 57h51" />
+          </g>
+          <text class="diagram-note" x="282" y="96">via parent</text>
+          <path d="M10 107h400" stroke="var(--divider)" />
+          <text class="diagram-heading" x="10" y="133">Fix · entry removed</text>
+          <rect class="diagram-box" x="10" y="147" width="93" height="39" rx="4" />
+          <rect class="diagram-released" x="147" y="147" width="263" height="39" rx="4" />
+          <g class="diagram-label">
+            <text x="56" y="172">i18n map</text>
+            <text x="278" y="172">Summary and table collectible</text>
+          </g>
+          <path d="m118 160 13 13m0-13-13 13" stroke="var(--accent)" stroke-width="2.5" />
+        </svg>
+        <figcaption>
+          After one early departure and forced garbage collection, Leak retained
+          <strong>914 DOM nodes</strong>. Fix retained <strong>0</strong>.
+        </figcaption>
+      </figure>
+      <p>
+        In the browser you can briefly see a detached table on either route. Removing the map entry
+        lets the browser reclaim the table during garbage collection. After collection, click
+        <strong>Check weak references</strong> on the demo to see which tables survived.
+      </p>
+
+      <h2>Did vue-i18n ship this fix?</h2>
+      <p>
+        <strong>Yes. The fix shipped in vue-i18n 11.4.23.</strong> Issue #2795 reported that a local
+        translation instance stayed in the map when Suspense discarded a component during async
+        setup. PR #2796 fixed that case. The same release included PR #2799, which covered cleanup
+        registered after an <code>await</code> and other uses of the library. The 11.4.26 package on
+        the Fix route includes both changes.
+      </p>
+      <ul class="sources" aria-label="Upstream sources">
+        <li><a href="https://github.com/intlify/vue-i18n/issues/2795">Bug report #2795</a></li>
+        <li><a href="https://github.com/intlify/vue-i18n/pull/2796">Fix #2796</a></li>
+        <li><a href="https://github.com/intlify/vue-i18n/pull/2799">Follow-up #2799</a></li>
+        <li>
+          <a href="https://github.com/intlify/vue-i18n/releases/tag/v11.4.23"
+            >11.4.23 release notes</a
+          >
+        </li>
+      </ul>
+    </main>
+    <script type="module">
+      import { revealPageWhenFontsLoad } from "/fonts.ts"
+      await revealPageWhenFontsLoad()
+    </script>
+  </body>
+</html>
