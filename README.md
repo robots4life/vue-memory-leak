@@ -51,4 +51,6 @@ The demo code and documentation are licensed under the [MIT License](./LICENSE).
 
 ## Author
 
-[Robert Einars on LinkedIn](https://www.linkedin.com/in/robert-einars/)
+Robert Einars
+
+[Read the LinkedIn post about the vue-i18n memory leak](https://www.linkedin.com/posts/robert-einars_vue-devs-if-you-leave-before-a-component-share-7536085678280028160-nUC_/)
