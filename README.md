@@ -19,7 +19,7 @@ pnpm start
 2. In Chrome DevTools, open **Memory** and click **Collect garbage**. Back on the page, click **Check weak references**. Visit 1 still holds **914 DOM nodes**, including the rows, cells, and text.
 3. Repeat on [Fix](http://127.0.0.1:4174/fixed/). The same visit leaves **zero** nodes after collection. For a control, try **Finish loading and leave**. That visit can be collected on either version.
 
-Both routes use Vue 3.5.45. These screenshots show five early departures followed by one visit that finished loading. After collection, vue-i18n 11.4.18 retained **4,570 nodes** and 11.4.26 retained **zero**.
+Both routes run the same app code on Vue 3.5.45. These screenshots show five early departures followed by one visit that finished loading. After forced garbage collection, vue-i18n 11.4.18 retained **4,570 detached DOM nodes** and 11.4.26 retained **zero**.
 
 | Leak · vue-i18n 11.4.18                                                                                                                                                      | Fix · vue-i18n 11.4.26                                                                                                                                    |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -35,7 +35,9 @@ i18n map → summary component → parent Inventory page → table → rows and 
 
 In 11.4.18, vue-i18n removes the key in `onUnmounted`. If you leave while the summary is loading, it never mounts, so that callback never runs. Vue still stops the component’s _scope_, which manages cleanup for that component.
 
-The fix removes the key when the scope stops. The browser can then reclaim the table on a later collection. That’s why even on Fix you might briefly see a detached table immediately after leaving. The fix shipped in **vue-i18n 11.4.23**. [Bug report](https://github.com/intlify/vue-i18n/issues/2795) · [Merged fix](https://github.com/intlify/vue-i18n/pull/2796) · [Release notes](https://github.com/intlify/vue-i18n/releases/tag/v11.4.23)
+**If you use vue-i18n, upgrading to 11.4.23 or newer fixes this leak without any changes to your components.** The library now removes its map entry when the scope stops. The browser can then reclaim the table during garbage collection. [Bug report](https://github.com/intlify/vue-i18n/issues/2795) · [Merged fix](https://github.com/intlify/vue-i18n/pull/2796) · [Release notes](https://github.com/intlify/vue-i18n/releases/tag/v11.4.23)
+
+**Other Vue libraries and composables can make the same mistake.** For example, if a library subscribes to events during setup and only unsubscribes in `onUnmounted()`, leaving before mount can leave the subscription active. The library author can register the unsubscribe function with `onScopeDispose()` as soon as the subscription is created. [Vue docs for onScopeDispose()](https://vuejs.org/api/reactivity-advanced.html#onscopedispose)
 
 The local [How page](http://127.0.0.1:4174/how/) shows the before-and-after code and a diagram. To find your own table in Chrome, take a **Heap snapshot**, select **Summary**, and enter `<table>` in the **Class filter**. Expand `Detached <table>` and select a visit to see which objects hold it in **Retainers**.
 
